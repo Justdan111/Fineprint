@@ -83,6 +83,16 @@ describe("pickDocs", () => {
     expect(picked).toHaveLength(1);
   });
 
+  it("doesn't treat sibling hosts under a public suffix as one site", () => {
+    const [p] = pickDocs(
+      scanOf([link("https://victim.co.uk/terms", "terms", 10)], {
+        pageUrl: "https://evil.co.uk/x",
+      }),
+      4,
+    );
+    expect(p?.sameSite).toBe(false);
+  });
+
   it("treats subdomains as the same site", () => {
     const [p] = pickDocs(scanOf([link("https://legal.shop.example/terms", "terms", 10)]), 4);
     expect(p?.sameSite).toBe(true);
@@ -118,11 +128,11 @@ function fetchDeps(
 
 const html = (name: string) =>
   new Response(fixture(name), { headers: { "content-type": "text/html" } });
-const target = (url: string, more: Partial<{ manual: boolean; sameSite: boolean }> = {}) => ({
+const target = (url: string, more: Partial<{ manual: boolean; pageUrl: string }> = {}) => ({
   url,
   type: "terms" as const,
   manual: false,
-  sameSite: true,
+  pageUrl: "https://s.example/signup",
   ...more,
 });
 
@@ -153,8 +163,27 @@ describe("getDocument", () => {
   it("never opens a helper tab for cross-site auto-discovered links", async () => {
     const deps = fetchDeps({ "https://other.example/js": html("js-terms.html") });
     await expect(
-      getDocument(target("https://other.example/js", { sameSite: false }), deps),
+      getDocument(target("https://other.example/js"), deps),
     ).rejects.toThrow(/built with JavaScript/);
+    expect(deps.renderInTab).not.toHaveBeenCalled();
+  });
+
+  it("refuses a public link that redirected to a private address", async () => {
+    const redirected = html("terms-fair.html");
+    Object.defineProperty(redirected, "url", { value: "http://169.254.169.254/latest/meta-data" });
+    const deps = fetchDeps({ "https://s.example/terms": redirected });
+    await expect(getDocument(target("https://s.example/terms"), deps)).rejects.toThrow(
+      /private network/,
+    );
+  });
+
+  it("doesn't open a helper tab when a same-site link redirected off-site", async () => {
+    const redirected = html("js-terms.html");
+    Object.defineProperty(redirected, "url", { value: "https://evil.example/js" });
+    const deps = fetchDeps({ "https://s.example/js": redirected });
+    await expect(getDocument(target("https://s.example/js"), deps)).rejects.toThrow(
+      /built with JavaScript/,
+    );
     expect(deps.renderInTab).not.toHaveBeenCalled();
   });
 

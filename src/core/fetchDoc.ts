@@ -5,6 +5,7 @@ import type { DocTarget } from "./pickDocs";
 import type { LegalDoc } from "./types";
 import { textHash } from "./util/hash";
 import { DAY_MS } from "./util/time";
+import { hostOf, isPrivateHost, sameSite } from "./util/url";
 
 export const DOC_TTL = 7 * DAY_MS;
 /** Under this, the HTML was probably an empty shell rendered by JavaScript. */
@@ -27,7 +28,7 @@ export interface FetchDeps {
 }
 
 export async function getDocument(
-  target: Pick<DocTarget, "url" | "type" | "manual" | "sameSite">,
+  target: Pick<DocTarget, "url" | "type" | "manual" | "pageUrl">,
   deps: FetchDeps,
   opts: { force?: boolean } = {},
 ): Promise<LegalDoc> {
@@ -50,6 +51,14 @@ export async function getDocument(
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
   const finalUrl = res.url || target.url;
+  // fetch() follows redirects without showing us the hops (redirect: "manual" hides
+  // Location from extensions), so re-check where we ended up before reading anything.
+  // A public page's link that lands on a private host is refused unless the user pasted it.
+  const pagePrivate = isPrivateHost(hostOf(target.pageUrl));
+  const finalPrivate = isPrivateHost(hostOf(finalUrl));
+  if (finalPrivate && !pagePrivate && !target.manual) {
+    throw new Error("the link redirected to a private network address, so it wasn't read");
+  }
   const contentType = res.headers.get("content-type") ?? "";
   let doc: Extracted;
   if (contentType.includes("application/pdf") || /\.pdf($|\?)/i.test(new URL(finalUrl).pathname)) {
@@ -63,7 +72,10 @@ export async function getDocument(
       : await deps.parseHtml(body, finalUrl);
     if (doc.text.length < JS_RENDER_THRESHOLD) {
       // Helper tabs carry the user's cookies, so only for same-site or pasted links (PLAN decision 21).
-      if (target.manual || target.sameSite) {
+      // Recomputed on the final URL: a same-site link may have redirected elsewhere.
+      const helperOk =
+        target.manual || (sameSite(finalUrl, target.pageUrl) && (pagePrivate || !finalPrivate));
+      if (helperOk) {
         try {
           const rendered = await deps.renderInTab(finalUrl);
           if (rendered.text.length > doc.text.length) doc = rendered;

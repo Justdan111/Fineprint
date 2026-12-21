@@ -8,6 +8,8 @@ export interface DocTarget {
   manual: boolean;
   /** Same site as the page, so rendering it in a helper tab only reuses cookies the user already has there. */
   sameSite: boolean;
+  /** The page that pointed at this doc: redirects are re-checked against it. */
+  pageUrl: string;
 }
 
 const PRIORITY: Record<DocType, number> = {
@@ -49,12 +51,24 @@ export function pickDocs(
   for (const url of scan.manualUrls) {
     if (seen.has(url)) continue;
     seen.add(url);
-    out.push({ url, type: "terms", manual: true, sameSite: sameSite(url, scan.pageUrl) });
+    out.push({
+      url,
+      type: "terms",
+      manual: true,
+      sameSite: sameSite(url, scan.pageUrl),
+      pageUrl: scan.pageUrl,
+    });
   }
   for (const l of chosen) {
     if (seen.has(l.url)) continue;
     seen.add(l.url);
-    out.push({ url: l.url, type: l.type, manual: false, sameSite: sameSite(l.url, scan.pageUrl) });
+    out.push({
+      url: l.url,
+      type: l.type,
+      manual: false,
+      sameSite: sameSite(l.url, scan.pageUrl),
+      pageUrl: scan.pageUrl,
+    });
   }
   return out.slice(0, max);
 }

@@ -77,7 +77,14 @@ describe("isPrivateHost", () => {
   ])("%s is private", (h) => {
     expect(isPrivateHost(h)).toBe(true);
   });
-  it.each(["example.com", "8.8.8.8", "172.32.0.1", "fdroid.org"])("%s is public", (h) => {
+  it.each([
+    "example.com",
+    "8.8.8.8",
+    "172.32.0.1",
+    "fdroid.org",
+    "[2606:4700::1111]",
+    "[::ffff:808:808]",
+  ])("%s is public", (h) => {
     expect(isPrivateHost(h)).toBe(false);
   });
 });
