@@ -1,11 +1,157 @@
+// Fineprint service worker: owns per-tab state, fetches and analyses documents,
+// and (from M5) runs alarms, notifications and the watchlist.
 import { defineBackground } from "wxt/utils/define-background";
+import { helperTabs } from "../../adapters/helperTab";
 import { listen } from "../../adapters/messaging";
-import { GET_STATE, handle } from "../../core/messages";
+import { clearDocCache } from "../../core/db";
+import {
+  ADD_URL,
+  ANALYZE_TAB,
+  CHIP_STATE,
+  CLEAR_DATA,
+  DELETE_HISTORY,
+  GET_HISTORY,
+  GET_STATE,
+  handle,
+  OPEN_PANEL,
+  OPEN_SAVED,
+  PAGE_SCAN,
+  RECORD_ACCEPTANCE,
+  type SenderInfo,
+} from "../../core/messages";
+import { hostOf } from "../../core/util/url";
+import { analyzeTab } from "./analysis";
+import { store } from "./services";
+import { forgetTab, getTab, publicState, publish, resetTab, saveTab } from "./state";
+
+export const KEEPALIVE_PORT = "fineprint-keepalive";
+
+function tabIdOf(payload: { tabId?: number | undefined }, sender: SenderInfo): number {
+  const id = payload.tabId ?? sender.tabId;
+  if (id === undefined)
+    throw new Error("No tab to work on. Open Fineprint from the page you want to check.");
+  return id;
+}
 
 export default defineBackground({
   type: "module",
   main() {
     void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-    listen("background", [handle(GET_STATE, () => ({ scan: null, result: null }))]);
+
+    chrome.runtime.onInstalled.addListener(({ reason }) => {
+      void (async () => {
+        // Rewrites old or partial settings in the current shape, under the single key (spec §7.3).
+        await store.saveSettings(await store.getSettings());
+        if (reason === "install" && !__FP_TEST__) {
+          await chrome.runtime.openOptionsPage();
+        }
+      })();
+    });
+
+    chrome.tabs.onRemoved.addListener((tabId) => void forgetTab(tabId));
+    chrome.tabs.onUpdated.addListener((tabId, info) => {
+      if (info.status === "loading" && info.url) void resetTab(tabId);
+    });
+
+    // Long AI calls: an open port from the side panel, pinged every 20 s, keeps the worker alive (spec §7.8).
+    chrome.runtime.onConnect.addListener((port) => {
+      if (port.name !== KEEPALIVE_PORT) return;
+      port.onMessage.addListener(() => {
+        port.postMessage({ pong: Date.now() });
+      });
+    });
+
+    listen("background", [
+      handle(PAGE_SCAN, async (scan, sender) => {
+        const tabId = sender.tabId;
+        if (tabId === undefined || helperTabs.has(tabId)) return { ok: true };
+        const t = await getTab(tabId);
+        const samePage = t.scan?.pageUrl === scan.pageUrl;
+        t.scan = { ...scan, manualUrls: samePage ? (t.scan?.manualUrls ?? []) : [] };
+        if (!samePage) {
+          // A single-page app changed route: the old result is for another page.
+          t.result = null;
+          delete t.acknowledged;
+          delete t.highRiskNotified;
+        }
+        await publish(tabId);
+        const s = await store.getSettings();
+        const worthIt = scan.agreeCount > 0 || !!scan.currentPageDoc;
+        const stale = !t.result || t.result.status === "error";
+        if (s.autoAnalyze && worthIt && stale) void analyzeTab(tabId, { ai: s.autoAi });
+        return { ok: true };
+      }),
+
+      handle(ANALYZE_TAB, (req, sender) => {
+        const tabId = tabIdOf(req, sender);
+        void analyzeTab(tabId, {
+          force: !!req.force,
+          ai: req.ai !== false,
+          confirmCost: !!req.confirmCost,
+        });
+        return { ok: true };
+      }),
+
+      handle(ADD_URL, async ({ tabId, url }) => {
+        const t = await getTab(tabId);
+        t.scan ??= {
+          pageUrl: url,
+          pageTitle: hostOf(url),
+          links: [],
+          agreeCount: 0,
+          checkboxCount: 0,
+          clickwrapCount: 0,
+          currentPageDoc: null,
+          manualUrls: [],
+          at: Date.now(),
+        };
+        t.scan.manualUrls = [...new Set([...t.scan.manualUrls, url])];
+        await saveTab(tabId);
+        void analyzeTab(tabId, { force: true });
+        return { ok: true };
+      }),
+
+      handle(OPEN_PANEL, (_req, sender) => {
+        // Synchronous first statement: sidePanel.open() only works inside the click's user gesture (spec §7.9).
+        if (sender.tabId === undefined) return { ok: false, error: "No tab" };
+        return chrome.sidePanel.open({ tabId: sender.tabId }).then(
+          () => ({ ok: true }),
+          (e: unknown) => ({ ok: false, error: String(e) }),
+        );
+      }),
+
+      handle(GET_STATE, async ({ tabId }) => publicState(await getTab(tabId))),
+
+      handle(RECORD_ACCEPTANCE, async (req, sender) => {
+        const tabId = tabIdOf(req, sender);
+        const t = await getTab(tabId);
+        t.acknowledged = true;
+        await publish(tabId);
+        if (t.scan) await store.patchHistory(hostOf(t.scan.pageUrl), { accepted: true });
+        return { ok: true };
+      }),
+
+      handle(CHIP_STATE, async ({ visible }, sender) => {
+        if (sender.tabId === undefined) return { ok: true };
+        const t = await getTab(sender.tabId);
+        t.chipVisible = visible;
+        await saveTab(sender.tabId);
+        return { ok: true };
+      }),
+
+      handle(GET_HISTORY, () => store.getHistory()),
+      handle(DELETE_HISTORY, async ({ host }) => {
+        await store.deleteHistory(host);
+        return { ok: true };
+      }),
+      handle(OPEN_SAVED, async ({ cacheKey }) => (await store.getCached(cacheKey)) ?? null),
+
+      handle(CLEAR_DATA, async ({ what }) => {
+        await store.clearCache();
+        await clearDocCache();
+        if (what === "all") await store.deleteHistory();
+        return { ok: true };
+      }),
+    ]);
   },
 });

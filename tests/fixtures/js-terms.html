@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Terms of Use | Rendr</title>
+  </head>
+  <body>
+    <div id="root">Loading…</div>
+    <script>
+      // Client-side rendering: a plain fetch sees only "Loading…", so Fineprint has to use a helper tab.
+      var paras = [
+        "Rendr Terms of Use",
+        "These Terms of Use govern your access to the Rendr design platform. By using Rendr you agree to these terms.",
+        "Your Rendr Pro subscription will automatically renew each month and you will be charged until you cancel.",
+        "You grant Rendr a perpetual, irrevocable, worldwide, royalty-free licence to use, reproduce and modify any designs you upload.",
+        "Any dispute shall be resolved by binding arbitration, and you waive your right to participate in a class action.",
+        "We may suspend or terminate your account at any time without notice for any reason.",
+        "Rendr shall not be liable for any indirect, incidental or consequential damages, and our total liability shall not exceed the amount you paid in the previous month.",
+        "We may change these terms at any time and your continued use of Rendr constitutes acceptance of the changes.",
+        "These terms are governed by the laws of the State of California. If any provision is found unenforceable, the remaining provisions shall remain in effect.",
+        "You agree to indemnify and hold harmless Rendr from any third-party claim arising from your use of the platform.",
+        "Contact legal@rendr.example with questions about these Terms of Use. We aim to respond within five working days.",
+      ];
+      setTimeout(function () {
+        var root = document.getElementById("root");
+        root.textContent = "";
+        var main = document.createElement("main");
+        paras.forEach(function (t, i) {
+          var el = document.createElement(i === 0 ? "h1" : "p");
+          el.textContent = t;
+          main.appendChild(el);
+        });
+        root.appendChild(main);
+      }, 300);
+    </script>
+  </body>
+</html>

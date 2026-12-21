@@ -47,3 +47,60 @@ export const test = base.extend<Fixtures>({
 });
 
 export const expect = test.expect;
+
+interface TabStateLike {
+  scan: {
+    agreeCount: number;
+    checkboxCount: number;
+    clickwrapCount: number;
+    currentPageDoc: unknown;
+    links: { url: string }[];
+  } | null;
+  result: {
+    status: string;
+    verdict: string;
+    score: number;
+    mode: string;
+    summary?: string;
+    flags: { id: string; title: string; verified?: boolean; source: string }[];
+    docs: { url: string; ok: boolean; error?: string; chars?: number }[];
+  } | null;
+  acknowledged?: boolean;
+}
+
+/** Reads a tab's state straight from the service worker's session storage. */
+export async function tabState(sw: Worker, urlPart: string): Promise<TabStateLike | null> {
+  return sw.evaluate(async (part) => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find((t) => t.url?.includes(part));
+    if (tab?.id === undefined) return null;
+    const key = `tab:${tab.id}`;
+    const r = await chrome.storage.session.get(key);
+    return (r[key] as TabStateLike | undefined) ?? null;
+  }, urlPart);
+}
+
+export async function waitForResult(
+  sw: Worker,
+  urlPart: string,
+  timeout = 8000,
+): Promise<NonNullable<TabStateLike["result"]>> {
+  let last: TabStateLike | null = null;
+  await expect
+    .poll(
+      async () => {
+        last = await tabState(sw, urlPart);
+        return last?.result?.status;
+      },
+      { timeout },
+    )
+    .toMatch(/done|error/);
+  return (last as TabStateLike | null)?.result as NonNullable<TabStateLike["result"]>;
+}
+
+export async function badgeText(sw: Worker, urlPart: string): Promise<string> {
+  return sw.evaluate(async (part) => {
+    const tab = (await chrome.tabs.query({})).find((t) => t.url?.includes(part));
+    return chrome.action.getBadgeText({ tabId: tab?.id ?? -1 });
+  }, urlPart);
+}

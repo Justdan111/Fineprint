@@ -5,6 +5,9 @@
 import * as z from "zod/mini";
 import type {
   AnalysisResult,
+  ChipFlag,
+  ChipState,
+  ContentSettings,
   Category,
   DiffPart,
   DocStatus,
@@ -215,15 +218,39 @@ export const NotificationRecordSchema = z.object({
   direction: z.optional(z.enum(["worse", "better", "neutral", "unknown"])),
 });
 
+export const ChipFlagSchema = z.object({
+  title: z.string(),
+  severity: SeveritySchema,
+  plain: z.string(),
+  longTerm: z.optional(z.string()),
+});
+
+export const ChipStateSchema = z.object({
+  status: z.enum(["idle", "working", "done", "error"]),
+  progress: z.optional(z.string()),
+  error: z.optional(z.string()),
+  mode: z.enum(["rules", "ai"]),
+  verdict: SeveritySchema,
+  score: z.number(),
+  summary: z.optional(z.string()),
+  flagCount: z.number(),
+  highCount: z.number(),
+  top: z.array(ChipFlagSchema),
+});
+
 const HHMM = z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/));
 
-export const SettingsSchema = z.object({
+export const ContentSettingsSchema = z.object({
   showChip: z.boolean(),
-  autoAnalyze: z.boolean(),
-  autoAi: z.boolean(),
   gateCheckboxes: z.boolean(),
   gateClickwrap: z.boolean(),
   gateLevel: SeveritySchema,
+});
+
+/** Extends the content-script subset, so the two can't drift. */
+export const SettingsSchema = z.extend(ContentSettingsSchema, {
+  autoAnalyze: z.boolean(),
+  autoAi: z.boolean(),
   maxDocs: z.number().check(z.int(), z.minimum(1), z.maximum(8)),
   aiEnabled: z.boolean(),
   provider: z.enum(PROVIDERS),
@@ -279,5 +306,8 @@ export type _DriftGuards = [
   Assert<Equals<z.infer<typeof WatchedSiteSummarySchema>, WatchedSiteSummary>>,
   Assert<Equals<z.infer<typeof NotificationRecordSchema>, NotificationRecord>>,
   Assert<Equals<z.infer<typeof SettingsSchema>, Settings>>,
+  Assert<Equals<z.infer<typeof ContentSettingsSchema>, ContentSettings>>,
+  Assert<Equals<z.infer<typeof ChipFlagSchema>, ChipFlag>>,
+  Assert<Equals<z.infer<typeof ChipStateSchema>, ChipState>>,
   Assert<Equals<z.infer<typeof ExportBundleSchema>, ExportBundle>>,
 ];

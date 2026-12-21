@@ -202,6 +202,34 @@ export interface Settings {
 
 // ── Beyond §6: types the protocol and storage need ──────────────────────
 
+/** The settings the content script reads. Kept small: the content script has a 40 KB budget. */
+export type ContentSettings = Pick<
+  Settings,
+  "showChip" | "gateCheckboxes" | "gateClickwrap" | "gateLevel"
+>;
+
+export interface ChipFlag {
+  title: string;
+  severity: Severity;
+  plain: string;
+  longTerm?: string;
+}
+
+/** What the chip and gate need from an AnalysisResult (sent instead of the full result to keep the content bundle small). */
+export interface ChipState {
+  status: AnalysisStatus;
+  progress?: string;
+  error?: string;
+  mode: AnalysisMode;
+  verdict: Severity;
+  score: number;
+  summary?: string;
+  flagCount: number;
+  highCount: number;
+  /** Highest severity first, at most 4. */
+  top: ChipFlag[];
+}
+
 export interface HistoryEntry {
   host: string;
   pageUrl: string;

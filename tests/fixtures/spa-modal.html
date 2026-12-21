@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Snapcart app</title>
+    <style>
+      body {
+        font-family: system-ui;
+        margin: 40px;
+      }
+      .modal {
+        position: fixed;
+        inset: 20% 30%;
+        background: #fff;
+        border: 1px solid #ccc;
+        padding: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Welcome to the Snapcart web app</h1>
+    <p>
+      Browse deals below. A sign-up dialog will appear in a moment, the way single-page apps do it.
+    </p>
+    <div id="app"></div>
+    <script>
+      // Rendered later by "the framework", with no page navigation.
+      setTimeout(function () {
+        var d = document.createElement("div");
+        d.className = "modal";
+        d.setAttribute("role", "dialog");
+        var h = document.createElement("h2");
+        h.textContent = "Create an account";
+        d.appendChild(h);
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.id = "spa-agree";
+        d.appendChild(cb);
+        var l = document.createElement("label");
+        l.htmlFor = "spa-agree";
+        l.append("I have read and accept the ");
+        var a = document.createElement("a");
+        a.href = "/terms-aggressive.html";
+        a.textContent = "Terms and Conditions";
+        l.appendChild(a);
+        d.appendChild(l);
+        var b = document.createElement("button");
+        b.textContent = "Continue";
+        d.appendChild(b);
+        document.getElementById("app").appendChild(d);
+      }, 1000);
+    </script>
+  </body>
+</html>

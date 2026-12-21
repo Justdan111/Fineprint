@@ -9,6 +9,7 @@
 import * as z from "zod/mini";
 import {
   AnalysisResultSchema,
+  ChipStateSchema,
   ExportBundleSchema,
   HistoryEntrySchema,
   NotificationRecordSchema,
@@ -213,7 +214,7 @@ export const TEST_HOOK = /* @__PURE__ */ def(
 export const ANALYSIS_UPDATE = /* @__PURE__ */ def(
   "ANALYSIS_UPDATE",
   "content",
-  z.object({ result: z.nullable(AnalysisResultSchema), acknowledged: z.optional(z.boolean()) }),
+  z.object({ chip: z.nullable(ChipStateSchema), acknowledged: z.optional(z.boolean()) }),
   Ok,
 );
 export const RESCAN = /* @__PURE__ */ def("RESCAN", "content", Empty, Ok);

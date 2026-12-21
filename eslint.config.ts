@@ -47,8 +47,9 @@ export default defineConfig(
     },
   },
   {
-    files: ["src/entrypoints/**/*.tsx"],
-    plugins: { "react-hooks": reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    // Test fixtures build throwaway DOM from trusted strings; the §8 ban is about page and model text.
+    files: ["tests/**/*.ts"],
+    rules: { "no-restricted-syntax": "off" },
   },
+  { ...reactHooks.configs.flat.recommended, files: ["src/entrypoints/**/*.tsx"] },
 );

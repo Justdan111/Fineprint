@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Create your Snapcart account</title>
+    <style>
+      body {
+        font-family: system-ui;
+        max-width: 420px;
+        margin: 60px auto;
+      }
+      label {
+        display: block;
+        margin: 10px 0;
+      }
+      input[type="text"],
+      input[type="email"],
+      input[type="password"] {
+        width: 100%;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Join Snapcart</h1>
+    <form
+      id="signup"
+      onsubmit="
+        event.preventDefault();
+        document.getElementById('done').hidden = false;
+      "
+    >
+      <label>Email <input type="email" name="email" value="" /></label>
+      <label>Password <input type="password" name="password" value="" /></label>
+      <p>
+        <input type="checkbox" id="agree" name="agree" />
+        <label for="agree"
+          >I agree to the <a href="/terms-aggressive.html">Terms of Service</a> and the
+          <a href="/privacy-aggressive.html">Privacy Policy</a>.</label
+        >
+      </p>
+      <button type="submit">Create account</button>
+      <p id="done" hidden>Account created.</p>
+    </form>
+    <footer><a href="/about">About</a> · <a href="/legal">Legal</a></footer>
+  </body>
+</html>
