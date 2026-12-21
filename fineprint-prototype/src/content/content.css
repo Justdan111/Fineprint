@@ -1,0 +1,2 @@
+/* Subtle marker on "I agree" controls Fineprint is watching. */
+[data-fineprint="checkbox"] { outline: 2px dashed rgba(255, 176, 32, 0.8) !important; outline-offset: 2px !important; }

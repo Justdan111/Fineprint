@@ -1,0 +1,53 @@
+{
+  "name": "fineprint",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads terms, privacy policies and EULAs before you accept them, and flags the clauses that can hurt you later.",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:test": "FP_TEST=1 wxt build --mode test",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "pnpm build:test && playwright test",
+    "size": "tsx scripts/size-check.ts",
+    "fixtures": "tsx tests/fixtures/server.ts",
+    "mock-llm": "tsx tests/mock-llm/server.ts"
+  },
+  "dependencies": {
+    "diff": "^9.0.0",
+    "idb": "^8.0.4",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@wxt-dev/module-react": "^1.2.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

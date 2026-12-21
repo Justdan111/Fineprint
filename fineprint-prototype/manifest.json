@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Fineprint — Terms & Conditions Watchdog",
+  "short_name": "Fineprint",
+  "version": "0.1.0",
+  "description": "Reads terms, privacy policies and EULAs before you accept them, and flags the clauses that can hurt you later.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Fineprint — review terms on this page",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel/sidepanel.html"
+  },
+  "options_page": "src/options/options.html",
+  "permissions": ["storage", "sidePanel", "offscreen", "scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["src/shared/patterns.js", "src/shared/extract.js", "src/content/content.js"],
+      "css": ["src/content/content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

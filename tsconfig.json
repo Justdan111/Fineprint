@@ -1,0 +1,15 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "jsx": "react-jsx",
+    "types": ["chrome", "node"],
+    "skipLibCheck": true
+  },
+  "include": [".wxt/wxt.d.ts", "src", "tests", "scripts", "*.ts"],
+  "exclude": ["node_modules", ".output", "fineprint-prototype"]
+}

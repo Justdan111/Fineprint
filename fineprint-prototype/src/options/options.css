@@ -1,0 +1,13 @@
+.page { max-width: 640px; margin: 0 auto; padding: 28px 20px 80px; display: grid; gap: 16px; }
+.brand { font-size: 20px; }
+.brand img { width: 30px; height: 30px; }
+.lead { color: var(--muted); margin: 0; }
+h2 { margin: 0 0 6px; font-size: 15px; }
+.hint { color: var(--faint); font-size: 12.5px; margin: 4px 0 8px; }
+.card label { display: grid; gap: 4px; margin: 10px 0; color: var(--muted); font-size: 13px; }
+.card label.toggle { display: flex; gap: 8px; align-items: center; color: var(--text); }
+input, select, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font: inherit; }
+textarea { width: 100%; resize: vertical; }
+.row { display: flex; gap: 10px; align-items: center; }
+.sticky { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
+#aiFields.off { opacity: .45; pointer-events: none; }

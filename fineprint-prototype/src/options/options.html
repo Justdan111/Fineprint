@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fineprint settings</title>
+    <link rel="stylesheet" href="../sidepanel/sidepanel.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <div class="brand"><img src="../../icons/icon48.png" alt="" /> Fineprint settings</div>
+      <p class="lead">Fineprint works out of the box with a free offline check. Turn on AI review for deeper, clause-by-clause explanations tailored to you.</p>
+
+      <section class="card">
+        <h2>About you</h2>
+        <p class="hint">Used to tailor “long run” impact. Keep it general — never put passwords or ID numbers here.</p>
+        <textarea id="profile" rows="4" placeholder="e.g. I live in Nigeria. I'm a developer and freelancer. I care most about who gets my data, surprise subscription charges, and keeping rights to work I upload."></textarea>
+      </section>
+
+      <section class="card">
+        <h2>AI review</h2>
+        <label class="toggle"><input type="checkbox" id="aiEnabled" /> Enable AI review</label>
+        <div id="aiFields">
+          <label>Provider
+            <select id="provider"></select>
+          </label>
+          <label id="keyRow">API key
+            <input id="apiKey" type="password" autocomplete="off" placeholder="Stored only on this device" />
+          </label>
+          <label>Model <input id="model" placeholder="" /></label>
+          <label>Base URL <input id="baseUrl" placeholder="" /></label>
+          <p class="hint" id="providerHint"></p>
+          <div class="row"><button class="btn ghost" id="test">Test connection</button><span id="testResult"></span></div>
+        </div>
+        <p class="hint">Only the text of the legal documents (plus your “About you” note) is sent to the provider — nothing from your accounts or forms.</p>
+      </section>
+
+      <section class="card">
+        <h2>Behaviour</h2>
+        <label class="toggle"><input type="checkbox" id="autoAnalyze" /> Automatically check terms when a page asks me to agree</label>
+        <label class="toggle"><input type="checkbox" id="autoAi" /> …and include the AI review automatically (otherwise only when I click)</label>
+        <label class="toggle"><input type="checkbox" id="showChip" /> Show the Fineprint chip on pages with terms</label>
+        <label class="toggle"><input type="checkbox" id="gateCheckboxes" /> Pause me before I tick an “I agree” box</label>
+        <label>Pause when risk is at least
+          <select id="gateLevel">
+            <option value="low">Any (always pause)</option>
+            <option value="medium">Some risk</option>
+            <option value="high">High risk only</option>
+          </select>
+        </label>
+        <label>Max documents to read per site <input id="maxDocs" type="number" min="1" max="8" /></label>
+      </section>
+
+      <div class="row sticky"><button class="btn" id="save">Save</button><span id="saved"></span>
+        <button class="btn ghost" id="clear" style="margin-left:auto">Clear saved reports</button></div>
+    </div>
+    <script src="../llm.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

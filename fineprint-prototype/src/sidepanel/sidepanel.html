@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fineprint</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="../../icons/icon32.png" alt="" /> Fineprint</div>
+      <div class="actions">
+        <button id="rerun" class="icon" title="Analyse again">↻</button>
+        <button id="settings" class="icon" title="Settings">⚙</button>
+      </div>
+    </header>
+    <div id="site" class="site"></div>
+
+    <main id="app"></main>
+
+    <section class="manual">
+      <label for="url">Check a specific terms link</label>
+      <form id="manualForm">
+        <input id="url" type="url" placeholder="https://example.com/terms" required />
+        <button>Check</button>
+      </form>
+    </section>
+
+    <details class="history">
+      <summary>Recently checked sites</summary>
+      <ul id="history"></ul>
+    </details>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>
