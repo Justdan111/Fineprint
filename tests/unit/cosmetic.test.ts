@@ -42,6 +42,18 @@ describe("cosmetic-change filter", () => {
     ).toBe(true);
   });
 
+  it("stays fast on hostile input (no catastrophic backtracking)", () => {
+    const evil = [
+      `©${"A".repeat(5000)}!`,
+      `© ${"Aa ".repeat(60)}!`,
+      `Last updated${" .".repeat(5000)}x`,
+      "January 1, 2026 ".repeat(2000),
+    ];
+    const t0 = performance.now();
+    for (const e of evil) isCosmeticChange(e, `${e}?`);
+    expect(performance.now() - t0).toBeLessThan(200);
+  });
+
   it("does not ignore real wording changes", () => {
     expect(
       isCosmeticChange(
