@@ -30,7 +30,8 @@ export interface FetchDeps {
 export async function getDocument(
   target: Pick<DocTarget, "url" | "type" | "manual" | "pageUrl">,
   deps: FetchDeps,
-  opts: { force?: boolean } = {},
+  /** noHelper: background watch checks never open a tab. */
+  opts: { force?: boolean; noHelper?: boolean } = {},
 ): Promise<LegalDoc> {
   if (!opts.force) {
     const cached = await deps.cache.get(target.url);
@@ -74,7 +75,8 @@ export async function getDocument(
       // Helper tabs carry the user's cookies, so only for same-site or pasted links (PLAN decision 21).
       // Recomputed on the final URL: a same-site link may have redirected elsewhere.
       const helperOk =
-        target.manual || (sameSite(finalUrl, target.pageUrl) && (pagePrivate || !finalPrivate));
+        !opts.noHelper &&
+        (target.manual || (sameSite(finalUrl, target.pageUrl) && (pagePrivate || !finalPrivate)));
       if (helperOk) {
         try {
           const rendered = await deps.renderInTab(finalUrl);

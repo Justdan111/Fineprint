@@ -2,6 +2,8 @@ import { runAnalysis, type AiReviewer } from "../../core/analyze";
 import type { Settings } from "../../core/types";
 import { textHash } from "../../core/util/hash";
 import { fetchDeps, getDocument, store } from "./services";
+import { sleep } from "../../core/util/pool";
+import { maybeNotifyHighRisk } from "./alerts";
 import { getTab, publish } from "./state";
 
 const running = new Set<number>();
@@ -51,4 +53,10 @@ export async function analyzeTab(
   } finally {
     running.delete(tabId);
   }
+  // Give the chip a moment to report whether it's showing before deciding to notify.
+  void sleep(1500)
+    .then(() => maybeNotifyHighRisk(tabId))
+    .catch((e: unknown) => {
+      console.warn("[fineprint] high-risk notification failed:", e);
+    });
 }

@@ -3,6 +3,7 @@
 import { defineBackground } from "wxt/utils/define-background";
 import { helperTabs } from "../../adapters/helperTab";
 import { listen } from "../../adapters/messaging";
+import { SETTINGS_KEY } from "../../core/settings";
 import { clearDocCache } from "../../core/db";
 import {
   ADD_URL,
@@ -21,6 +22,16 @@ import {
   OPEN_SAVED,
   PAGE_SCAN,
   RECORD_ACCEPTANCE,
+  WATCH_SITE,
+  UNWATCH_SITE,
+  CHECK_NOW,
+  GET_CHANGES,
+  MARK_CHANGE_READ,
+  CREATE_REMINDER,
+  DELETE_REMINDER,
+  GET_REMINDERS,
+  TEST_HOOK,
+  DATA_CHANGED,
   type SenderInfo,
 } from "../../core/messages";
 import { buildExport, mergeImport, parseImport } from "../../core/exportData";
@@ -28,6 +39,21 @@ import { createReviewer, testConnection } from "../../core/llm/analyzeDocs";
 import { aiConfigProblem } from "../../core/llm/providerInfo";
 import { validateSettings } from "../../core/settings";
 import { hostOf } from "../../core/util/url";
+import { broadcast } from "../../adapters/messaging";
+import {
+  maybeNotifyHighRisk,
+  onAlarm,
+  onNotificationClicked,
+  refreshUnreadBadge,
+  removeReminder,
+  runWatchCheck,
+  saveReminder,
+  setOnline,
+  syncAlarms,
+  unwatch,
+  watchedSummaries,
+  watchTab,
+} from "./alerts";
 import { analyzeTab, setAiFactory } from "./analysis";
 import { store } from "./services";
 import { forgetTab, getTab, publicState, publish, resetTab, saveTab } from "./state";
@@ -43,6 +69,27 @@ function tabIdOf(payload: { tabId?: number | undefined }, sender: SenderInfo): n
 // SSRF-filtered like document links; cookies are still never sent (credentials: "omit").
 const aiFetch = (url: string, init: RequestInit) => fetch(url, init);
 setAiFactory((s) => (s.aiEnabled && !aiConfigProblem(s) ? createReviewer(s, aiFetch) : undefined));
+
+/** Test builds only (PLAN #9): lets e2e read raised notifications and fire alarms on demand. */
+async function testHook(req: {
+  action: "notifications" | "clear" | "alarms" | "fire-alarm" | "set-online";
+  name?: string | undefined;
+  online?: boolean | undefined;
+}) {
+  if (!__FP_TEST__) throw new Error("Test hooks are only available in test builds.");
+  if (req.action === "clear") await store.clearNotificationLog();
+  if (req.action === "fire-alarm" && req.name) await onAlarm(req.name);
+  if (req.action === "set-online") setOnline(req.online);
+  const alarms = (await chrome.alarms.getAll()).map((a) => ({
+    name: a.name,
+    scheduledTime: a.scheduledTime,
+  }));
+  return { notifications: await store.getNotificationLog(), alarms };
+}
+if (__FP_TEST__) {
+  // The service worker can't message itself, so Playwright calls this through sw.evaluate.
+  (globalThis as unknown as { __fpTest: typeof testHook }).__fpTest = testHook;
+}
 
 /**
  * For messages only the side panel and settings page send. Content scripts share the
@@ -71,6 +118,22 @@ export default defineBackground({
         }
       })();
     });
+
+    const startup = async () => {
+      await syncAlarms(await store.getSettings());
+      await refreshUnreadBadge();
+    };
+    chrome.runtime.onStartup.addListener(() => void startup());
+    chrome.runtime.onInstalled.addListener(() => void startup());
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && SETTINGS_KEY in changes) void store.getSettings().then(syncAlarms);
+    });
+    chrome.alarms.onAlarm.addListener((a) => {
+      void onAlarm(a.name).catch((e: unknown) => {
+        console.error(`[fineprint] alarm ${a.name} failed:`, e);
+      });
+    });
+    chrome.notifications.onClicked.addListener((id) => void onNotificationClicked(id));
 
     chrome.tabs.onRemoved.addListener((tabId) => void forgetTab(tabId));
     chrome.tabs.onUpdated.addListener((tabId, info) => {
@@ -158,6 +221,11 @@ export default defineBackground({
         t.acknowledged = true;
         await publish(tabId);
         if (t.scan) await store.patchHistory(hostOf(t.scan.pageUrl), { accepted: true });
+        // Accepting starts watching the terms for changes (spec §4.7 A). Not being able to
+        // read them right now shouldn't fail the acceptance itself.
+        void watchTab(tabId, true).catch((e: unknown) => {
+          console.warn("[fineprint] couldn't watch after acceptance:", e);
+        });
         return { ok: true };
       }),
 
@@ -166,6 +234,8 @@ export default defineBackground({
         const t = await getTab(sender.tabId);
         t.chipVisible = visible;
         await saveTab(sender.tabId);
+        // Closing the chip on a high-risk sign-up is when the notification matters.
+        if (!visible) await maybeNotifyHighRisk(sender.tabId);
         return { ok: true };
       }),
 
@@ -184,6 +254,86 @@ export default defineBackground({
         OPEN_SAVED,
         pagesOnly(async ({ cacheKey }) => (await store.getCached(cacheKey)) ?? null),
       ),
+
+      handle(
+        WATCH_SITE,
+
+        pagesOnly(async ({ tabId }) => {
+          if (tabId === undefined)
+            throw new Error("Open the panel from the site you want to watch.");
+
+          await watchTab(tabId, false);
+
+          return { ok: true };
+        }),
+      ),
+
+      handle(
+        UNWATCH_SITE,
+
+        pagesOnly(async ({ origin }) => {
+          await unwatch(origin);
+
+          return { ok: true };
+        }),
+      ),
+
+      handle(
+        CHECK_NOW,
+
+        pagesOnly(({ origin }) => runWatchCheck(origin)),
+      ),
+
+      handle(
+        GET_CHANGES,
+
+        pagesOnly(async () => ({
+          changes: await store.getChanges(),
+          watched: await watchedSummaries(),
+        })),
+      ),
+
+      handle(
+        MARK_CHANGE_READ,
+
+        pagesOnly(async ({ id }) => {
+          await store.markChangeRead(id);
+
+          await refreshUnreadBadge();
+
+          void broadcast(DATA_CHANGED, { what: "changes" });
+
+          return { ok: true };
+        }),
+      ),
+
+      handle(
+        CREATE_REMINDER,
+
+        pagesOnly(async (r) => {
+          await saveReminder(r);
+
+          return { ok: true };
+        }),
+      ),
+
+      handle(
+        DELETE_REMINDER,
+
+        pagesOnly(async ({ id }) => {
+          await removeReminder(id);
+
+          return { ok: true };
+        }),
+      ),
+
+      handle(
+        GET_REMINDERS,
+
+        pagesOnly(() => store.getReminders()),
+      ),
+
+      handle(TEST_HOOK, pagesOnly(testHook)),
 
       handle(
         TEST_AI,

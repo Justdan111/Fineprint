@@ -156,3 +156,84 @@ export async function mockRequests(): Promise<
     { kind: string; auth: string | null; cookie: string | null }[]
   >;
 }
+
+type HookAction = "notifications" | "clear" | "alarms" | "fire-alarm" | "set-online";
+export interface HookResult {
+  notifications: { id: string; kind: string; title: string; message: string; direction?: string }[];
+  alarms: { name: string; scheduledTime: number }[];
+}
+
+/** Calls the test build's TEST_HOOK inside the service worker. */
+export function hook(
+  sw: Worker,
+  action: HookAction,
+  extra: { name?: string; online?: boolean } = {},
+): Promise<HookResult> {
+  return sw.evaluate(
+    ({ action, extra }) =>
+      (globalThis as unknown as { __fpTest: (r: unknown) => Promise<HookResult> }).__fpTest({
+        action,
+        ...extra,
+      }),
+    { action, extra },
+  );
+}
+
+/** Watched sites straight from IndexedDB (blobs dropped). */
+export function watched(sw: Worker): Promise<
+  {
+    origin: string;
+    title: string;
+    unreadChanges: number;
+    docs: { url: string; versions: { hash: string }[] }[];
+  }[]
+> {
+  return sw.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("fineprint");
+        req.onerror = () => {
+          reject(req.error ?? new Error("couldn't open IndexedDB"));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("watched")) {
+            resolve([]);
+            return;
+          }
+          const all = db.transaction("watched").objectStore("watched").getAll();
+          all.onsuccess = () => {
+            resolve(
+              (
+                all.result as {
+                  origin: string;
+                  title: string;
+                  unreadChanges: number;
+                  docs: { url: string; versions: { hash: string }[] }[];
+                }[]
+              ).map((s) => ({
+                origin: s.origin,
+                title: s.title,
+                unreadChanges: s.unreadChanges,
+                docs: s.docs.map((d) => ({
+                  url: d.url,
+                  versions: d.versions.map((v) => ({ hash: v.hash })),
+                })),
+              })),
+            );
+          };
+        };
+      }),
+  );
+}
+
+export async function patchSettings(sw: Worker, patch: Record<string, unknown>): Promise<void> {
+  await expect
+    .poll(() => sw.evaluate(async () => !!(await chrome.storage.local.get("settings")).settings))
+    .toBe(true);
+  await sw.evaluate(async (patch) => {
+    const cur = (await chrome.storage.local.get("settings")).settings as Record<string, unknown>;
+    await chrome.storage.local.set({ settings: { ...cur, ...patch } });
+  }, patch);
+}
+export type { Worker };

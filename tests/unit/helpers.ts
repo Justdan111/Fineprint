@@ -18,3 +18,9 @@ export function fixtureDoc(name: string, url = `https://shop.example/${name}`): 
 export function domParser(): DOMParser {
   return new new Window().DOMParser() as unknown as DOMParser;
 }
+
+/** A fixture's extracted text, as the extension would read it. */
+export async function fixtureText(name: string): Promise<string> {
+  const { extractFromDocument } = await import("../../src/core/extract");
+  return extractFromDocument(fixtureDoc(name)).text;
+}

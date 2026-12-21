@@ -25,6 +25,8 @@ export type Role = "background" | "content" | "panel" | "offscreen";
 
 /** Port the side panel holds open (pinged every 20 s) to keep the service worker alive (spec §7.8). */
 export const KEEPALIVE_PORT = "fineprint-keepalive";
+/** chrome.storage.session key: the view a notification click wants the side panel to show. */
+export const PANEL_VIEW_KEY = "panelView";
 
 export interface MessageDef<Req, Res> {
   readonly type: string;

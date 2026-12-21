@@ -32,3 +32,23 @@ export const idbDocCache: DocCache = {
 export async function clearDocCache(): Promise<void> {
   await (await db()).clear("docs");
 }
+
+// ── watched sites (spec §4.7 A) ──
+
+export async function getWatched(origin: string): Promise<WatchedSite | undefined> {
+  return (await db()).get("watched", origin);
+}
+
+export async function listWatched(): Promise<WatchedSite[]> {
+  return (await db()).getAll("watched");
+}
+
+export async function putWatched(sites: WatchedSite[]): Promise<void> {
+  const tx = (await db()).transaction("watched", "readwrite");
+  await Promise.all([...sites.map((s) => tx.store.put(s)), tx.done]);
+}
+
+export async function deleteWatched(origin?: string): Promise<void> {
+  const d = await db();
+  await (origin === undefined ? d.clear("watched") : d.delete("watched", origin));
+}

@@ -34,7 +34,9 @@ export function mapPrompt(o: {
   profile: string;
 }): string {
   const who = o.profile.trim() ? `About the user (written by them): ${o.profile.trim()}\n\n` : "";
-  return `${who}Document: ${o.docTitle} (part ${o.part} of ${o.parts})\n<excerpt>\n${fence(o.text)}\n</excerpt>`;
+  // The title comes from the page too, so it sits inside the fence, flattened and capped.
+  const title = fence(o.docTitle.replace(/\s+/g, " ").trim().slice(0, 120));
+  return `${who}Part ${o.part} of ${o.parts}\n<excerpt>\nDocument title: ${title}\n\n${fence(o.text)}\n</excerpt>`;
 }
 
 export const REDUCE_SYSTEM = `You summarise a review of legal terms for an ordinary person.
