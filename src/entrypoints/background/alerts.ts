@@ -1,7 +1,7 @@
 // Alerts (spec §4.7): alarms, the watchlist check, reminders, digest, quiet hours,
 // notifications and the unread badge. Decisions live in core/; this file is the chrome side.
 import { broadcast } from "../../adapters/messaging";
-import { deleteWatched, getWatched, listWatched, putWatched } from "../../core/db";
+import { commitChecked, deleteWatched, getWatched, listWatched, putWatched } from "../../core/db";
 import { getDocument } from "../../core/fetchDoc";
 import { reviewChange } from "../../core/llm/diffReview";
 import { aiConfigProblem } from "../../core/llm/providerInfo";
@@ -192,6 +192,7 @@ export async function watchTab(tabId: number, accepted: boolean): Promise<Watche
         docs.map((d) => d.title),
         origin,
       ),
+      pageUrl,
       ...(accepted ? { acceptedAt: now } : {}),
     },
     docs,
@@ -246,12 +247,17 @@ async function doWatchCheck(
   const sites = origin ? all.filter((w) => w.origin === origin) : all;
   const useAi = s.aiEnabled && !aiConfigProblem(s);
   const result = await checkSites(sites, {
-    fetchDoc: (url, type) =>
-      // Watch checks run in the background: no helper tabs, and always a fresh copy.
-      getDocument({ url, type, manual: false, pageUrl: url }, fetchDeps, {
-        force: true,
-        noHelper: true,
-      }),
+    fetchDoc: (doc, site) =>
+      // Watch checks run in the background: no helper tabs, and always a fresh copy. The
+      // original page decides whether a private-network address is acceptable (PLAN #25).
+      getDocument(
+        { url: doc.url, type: doc.type, manual: false, pageUrl: doc.pageUrl ?? site.origin },
+        fetchDeps,
+        {
+          force: true,
+          noHelper: true,
+        },
+      ),
     ...(useAi
       ? { review: (pairs: { before: string; after: string }[]) => reviewChange(s, aiFetch, pairs) }
       : {}),
@@ -259,8 +265,9 @@ async function doWatchCheck(
     // Jitter between fetches (spec); short in test builds so e2e stays quick.
     pause: () => sleep(__FP_TEST__ ? 20 : 1500 + Math.random() * 3500),
   });
-  await putWatched(result.sites);
-  for (const c of result.changes) {
+  // The check took a while: a site unwatched meanwhile must stay unwatched.
+  const kept = await commitChecked(sites, result.sites);
+  for (const c of result.changes.filter((x) => kept.has(x.origin))) {
     await store.addChange(c);
     const site = result.sites.find((x) => x.origin === c.origin);
     const type = site?.docs.find((d) => d.url === c.docUrl)?.type ?? "terms";
@@ -268,7 +275,7 @@ async function doWatchCheck(
       await notify(changeNotification(c, site?.title ?? "", type));
     }
   }
-  if (result.changes.length) {
+  if (result.changes.some((c) => kept.has(c.origin))) {
     await refreshUnreadBadge();
     void broadcast(DATA_CHANGED, { what: "changes" });
   }

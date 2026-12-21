@@ -104,7 +104,12 @@ describe("checkSites", () => {
   async function site(texts: string[]): Promise<WatchedSite> {
     return watchDocs(
       undefined,
-      { origin: "https://shop.test", title: "Shop", acceptedAt: 1 },
+      {
+        origin: "https://shop.test",
+        title: "Shop",
+        acceptedAt: 1,
+        pageUrl: "https://shop.test/signup",
+      },
       texts.map((t, i) => doc(t, `https://shop.test/d${i}`)),
       1,
     );
@@ -116,9 +121,9 @@ describe("checkSites", () => {
     const fetched: string[] = [];
     return {
       fetched,
-      fetchDoc: (url) => {
-        fetched.push(url);
-        return Promise.resolve(doc(serve(url), url));
+      fetchDoc: (d) => {
+        fetched.push(d.url);
+        return Promise.resolve(doc(serve(d.url), d.url));
       },
       now: () => 1000,
       pause: () => Promise.resolve(),
@@ -222,13 +227,28 @@ describe("checkSites", () => {
     const s = await site(["a.", "b."]);
     const r = await checkSites([s], {
       ...deps(() => "a."),
-      fetchDoc: (url) =>
-        url.endsWith("d0")
+      fetchDoc: (d) =>
+        d.url.endsWith("d0")
           ? Promise.reject(new Error("HTTP 500"))
-          : Promise.resolve(doc("b.", url)),
+          : Promise.resolve(doc("b.", d.url)),
     });
     expect(r.errors[0]).toMatch(/Shop: couldn't re-read the terms \(HTTP 500\)/i);
     expect(r.checked).toBe(2);
+  });
+
+  it("counts a change the rules notice even if the text filter calls it cosmetic", async () => {
+    // Only a date line differs to the filter, but the new line adds an arbitration clause.
+    const s = await site(["Last updated: January 5, 2026\n\nTerms text here."]);
+    const r = await checkSites(
+      [s],
+      deps(() => "Last updated: binding arbitration applies to all disputes.\n\nTerms text here."),
+    );
+    expect(r.changes).toHaveLength(1);
+  });
+
+  it("keeps the page each document was found on, for redirect checks", async () => {
+    const s = await site(["a."]);
+    expect(s.docs[0]?.pageUrl).toBe("https://shop.test/signup");
   });
 
   it("summaries carry no blobs", async () => {

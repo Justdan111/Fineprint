@@ -38,7 +38,7 @@ import { buildExport, mergeImport, parseImport } from "../../core/exportData";
 import { createReviewer, testConnection } from "../../core/llm/analyzeDocs";
 import { aiConfigProblem } from "../../core/llm/providerInfo";
 import { validateSettings } from "../../core/settings";
-import { hostOf } from "../../core/util/url";
+import { hostOf, originOf } from "../../core/util/url";
 import { broadcast } from "../../adapters/messaging";
 import {
   maybeNotifyHighRisk,
@@ -158,6 +158,13 @@ export default defineBackground({
       handle(PAGE_SCAN, async (scan, sender) => {
         const tabId = sender.tabId;
         if (tabId === undefined || helperTabs.has(tabId)) return { ok: true };
+        // The content script reports its own page. Anything else (a page doc for another
+        // origin, a non-web URL) is dropped rather than trusted (PLAN #40).
+        const senderOrigin = sender.url ? originOf(sender.url) : "";
+        if (!/^https?:/.test(scan.pageUrl) || originOf(scan.pageUrl) !== senderOrigin)
+          return { ok: true };
+        if (scan.currentPageDoc && originOf(scan.currentPageDoc.url) !== senderOrigin)
+          scan.currentPageDoc = null;
         const t = await getTab(tabId);
         const samePage = t.scan?.pageUrl === scan.pageUrl;
         t.scan = { ...scan, manualUrls: samePage ? (t.scan?.manualUrls ?? []) : [] };

@@ -104,6 +104,8 @@ export interface WatchedDocVersion {
 export interface WatchedDoc {
   url: string;
   type: DocType;
+  /** The page it was found on: re-checks judge redirects against it, as the first fetch did. */
+  pageUrl?: string;
   /** Newest first, max 3. */
   versions: WatchedDocVersion[];
 }

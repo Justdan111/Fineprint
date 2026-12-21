@@ -52,7 +52,13 @@ test("accepting watches the terms; a real change notifies, shows a diff and an u
   expect(r.notifications).toEqual([]);
 
   await fetch(`${FIXTURES}/__set?watched=v2`);
-  r = await hook(serviceWorker, "fire-alarm", { name: "watch-check" });
+  // CHECK_NOW, the way a person triggers it: the button in the Changes view.
+  const panel = await context.newPage();
+  await panel.setViewportSize({ width: 400, height: 1100 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?view=changes`);
+  await panel.getByRole("button", { name: "Check for changes now" }).click();
+  await expect(panel.getByTestId("check-status")).toContainText("Checked 1 document: 1 changed.");
+  r = await hook(serviceWorker, "notifications");
   expect(r.notifications).toHaveLength(1);
   expect(r.notifications[0]).toMatchObject({
     kind: "change",
@@ -63,9 +69,6 @@ test("accepting watches the terms; a real change notifies, shows a diff and an u
   expect(await serviceWorker.evaluate(() => chrome.action.getBadgeText({}))).toBe("1");
   expect((await watched(serviceWorker))[0]?.docs[0]?.versions).toHaveLength(2);
 
-  const panel = await context.newPage();
-  await panel.setViewportSize({ width: 400, height: 1100 });
-  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?view=changes`);
   const change = panel.getByTestId("change");
   await expect(change).toHaveAttribute("data-direction", "worse");
   await expect(change).toContainText("Worse for you");
@@ -208,4 +211,37 @@ test("high-risk sign-up with the chip hidden sends a notification once", async (
     (x) => x.kind === "high-risk",
   );
   expect(n?.title).toBe("High-risk terms on localhost");
+});
+
+test("a reminder due in a few seconds fires through the real alarm", async ({
+  context,
+  serviceWorker,
+  extensionId,
+}) => {
+  await hook(serviceWorker, "clear");
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?view=reminders`);
+  // Unpacked extensions aren't held to the 30 s alarm minimum, so a short delay stands in for "now + 1 min".
+  await panel.evaluate(async () => {
+    const reply = await chrome.runtime.sendMessage<unknown, { ok: boolean; error?: string }>({
+      __fp: 1,
+      type: "CREATE_REMINDER",
+      to: "background",
+      payload: {
+        id: "soon",
+        origin: "https://acme.test",
+        title: "Free trial ends",
+        when: Date.now() + 2000,
+        done: false,
+      },
+    });
+    if (!reply.ok) throw new Error(reply.error);
+  });
+  await expect(panel.getByTestId("reminder")).toHaveCount(1);
+  await expect
+    .poll(async () => (await hook(serviceWorker, "notifications")).notifications.map((n) => n.id), {
+      timeout: 15_000,
+    })
+    .toContain("reminder:soon");
+  await expect(panel.getByTestId("reminder")).toContainText("reminded");
 });

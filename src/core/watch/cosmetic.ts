@@ -12,8 +12,12 @@ const MONTHS =
  */
 const LABEL_LINE =
   /^[ \t]*(?:(?:last|recently)\s+)?(?:updated|modified|revised|changed|reviewed|effective|version|v)(?:\s+(?:date|on|as\s+of|from|version))?[\s:.,\-–—]*(?:v?\d+(?:\.\d+)*)?[\s:.,\-–—]*$/gim;
-/** "© 2025 Snapcart Inc. All rights reserved." */
-const COPYRIGHT_LINE = /^[ \t]*(?:©|\(c\)|copyright\b)[^\n]{0,100}$/gim;
+/**
+ * A bare copyright notice: "© 2025 Snapcart Inc. All rights reserved." The holder is a few
+ * capitalised words at most (no i flag, so [A-Z] means capitals), and "(c)" isn't accepted: it's also a list marker ("(c) we may…").
+ */
+const COPYRIGHT_LINE =
+  /^[ \t]*(?:©|[Cc]opyright\b|COPYRIGHT\b)[ \t]*(?:©[ \t]*)?(?:\d{4}(?:[ \t]*[-–][ \t]*\d{4})?[ \t]*)?(?:[A-Z][\w&.,'-]*[ \t]*){0,5}(?:[Aa]ll [Rr]ights [Rr]eserved\.?)?[ \t]*$/gm;
 
 const DATES: RegExp[] = [
   new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b`, "gi"), // January 5, 2026

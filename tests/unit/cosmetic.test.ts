@@ -21,6 +21,27 @@ describe("cosmetic-change filter", () => {
   it("ignores whitespace and punctuation churn", () => {
     expect(isCosmeticChange("You  agree to   these terms.", "You agree to these terms")).toBe(true);
   });
+  it("doesn't treat list items or long lines after © as copyright notices", () => {
+    expect(
+      isCosmeticChange(
+        "(c) we keep your data for 30 days.",
+        "(c) we keep your data forever and sell it.",
+      ),
+    ).toBe(false);
+    expect(
+      isCosmeticChange(
+        "© 2025 Snapcart Inc.",
+        "© 2025 Snapcart Inc. may sell your personal data to anyone.",
+      ),
+    ).toBe(false);
+    expect(
+      isCosmeticChange(
+        "Copyright 2024–2025 Acme Ltd. All rights reserved.",
+        "Copyright 2024–2026 Acme Ltd. All rights reserved.",
+      ),
+    ).toBe(true);
+  });
+
   it("does not ignore real wording changes", () => {
     expect(
       isCosmeticChange(

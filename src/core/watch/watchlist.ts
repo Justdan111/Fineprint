@@ -29,7 +29,7 @@ export async function versionOf(doc: LegalDoc, now: number): Promise<WatchedDocV
 /** Creates or refreshes a watched site; documents already watched keep their history. */
 export async function watchDocs(
   existing: WatchedSite | undefined,
-  init: { origin: string; title: string; acceptedAt?: number },
+  init: { origin: string; title: string; acceptedAt?: number; pageUrl: string },
   docs: LegalDoc[],
   now: number,
 ): Promise<WatchedSite> {
@@ -39,7 +39,12 @@ export async function watchDocs(
   if (init.acceptedAt !== undefined) site.acceptedAt = init.acceptedAt;
   for (const d of docs) {
     if (site.docs.some((w) => w.url === d.url)) continue;
-    site.docs.push({ url: d.url, type: d.type, versions: [await versionOf(d, now)] });
+    site.docs.push({
+      url: d.url,
+      type: d.type,
+      pageUrl: init.pageUrl,
+      versions: [await versionOf(d, now)],
+    });
   }
   return site;
 }
