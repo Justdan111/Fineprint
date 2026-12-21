@@ -104,3 +104,14 @@ export async function badgeText(sw: Worker, urlPart: string): Promise<string> {
     return chrome.action.getBadgeText({ tabId: tab?.id ?? -1 });
   }, urlPart);
 }
+
+export async function tabIdOf(sw: Worker, urlPart: string): Promise<number> {
+  const id = await sw.evaluate(
+    async (part) => (await chrome.tabs.query({})).find((t) => t.url?.includes(part))?.id,
+    urlPart,
+  );
+  if (id === undefined) throw new Error(`no tab for ${urlPart}`);
+  return id;
+}
+
+export const SHOTS = path.resolve(import.meta.dirname, "../../docs/screenshots");

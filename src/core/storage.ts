@@ -124,6 +124,14 @@ export function createStore(kv: KV) {
       await kv.set({ [K.reminders]: list.filter((x) => x.id !== id) });
     },
 
+    async replaceAll(d: {
+      history: HistoryEntry[];
+      reminders: Reminder[];
+      changes: TermsChange[];
+    }): Promise<void> {
+      await kv.set({ [K.history]: d.history, [K.reminders]: d.reminders, [K.changes]: d.changes });
+    },
+
     // ── changes ──
     getChanges: () => readList(kv, K.changes, TermsChangeSchema),
     async addChange(c: TermsChange): Promise<void> {

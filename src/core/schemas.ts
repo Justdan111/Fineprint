@@ -3,6 +3,7 @@
 // `zod/mini` instead of classic `zod` because the content script imports some of
 // these, and mini tree-shakes down to what's used (the content script has a 40 KB budget).
 import * as z from "zod/mini";
+import { pure } from "./pure";
 import type {
   AnalysisResult,
   ChipFlag,
@@ -238,7 +239,7 @@ export const ChipStateSchema = z.object({
   top: z.array(ChipFlagSchema),
 });
 
-const HHMM = z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/));
+const HHMM = pure(() => z.string().check(z.regex(/^([01]\d|2[0-3]):[0-5]\d$/)));
 
 export const ContentSettingsSchema = z.object({
   showChip: z.boolean(),
@@ -248,24 +249,26 @@ export const ContentSettingsSchema = z.object({
 });
 
 /** Extends the content-script subset, so the two can't drift. */
-export const SettingsSchema = z.extend(ContentSettingsSchema, {
-  autoAnalyze: z.boolean(),
-  autoAi: z.boolean(),
-  maxDocs: z.number().check(z.int(), z.minimum(1), z.maximum(8)),
-  aiEnabled: z.boolean(),
-  provider: z.enum(PROVIDERS),
-  apiKey: z.string(),
-  baseUrl: z.string(),
-  model: z.string(),
-  profile: z.string().check(z.maxLength(1000)),
-  concurrency: z.number().check(z.int(), z.minimum(1), z.maximum(4)),
-  watchFrequency: z.enum(["daily", "weekly", "off"]),
-  notifyOn: z.enum(["any", "worse"]),
-  highRiskNotify: z.boolean(),
-  weeklyDigest: z.boolean(),
-  quietHours: z.optional(z.object({ start: HHMM, end: HHMM })),
-  schemaVersion: z.number(),
-});
+export const SettingsSchema = pure(() =>
+  z.extend(ContentSettingsSchema, {
+    autoAnalyze: z.boolean(),
+    autoAi: z.boolean(),
+    maxDocs: z.number().check(z.int(), z.minimum(1), z.maximum(8)),
+    aiEnabled: z.boolean(),
+    provider: z.enum(PROVIDERS),
+    apiKey: z.string(),
+    baseUrl: z.string(),
+    model: z.string(),
+    profile: z.string().check(z.maxLength(1000)),
+    concurrency: z.number().check(z.int(), z.minimum(1), z.maximum(4)),
+    watchFrequency: z.enum(["daily", "weekly", "off"]),
+    notifyOn: z.enum(["any", "worse"]),
+    highRiskNotify: z.boolean(),
+    weeklyDigest: z.boolean(),
+    quietHours: z.optional(z.object({ start: HHMM, end: HHMM })),
+    schemaVersion: z.number(),
+  }),
+);
 
 export const ExportBundleSchema = z.object({
   app: z.literal("fineprint"),

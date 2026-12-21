@@ -28,12 +28,13 @@ export async function send<Req, Res>(
 }
 
 const NO_RECEIVER =
-  /Receiving end does not exist|Could not establish connection|message port closed/i;
+  /Receiving end does not exist|Could not establish connection|message port closed|No reply to/i;
 
 /**
  * For fire-and-forget pushes (STATE_UPDATE, ANALYSIS_UPDATE): "nobody is listening"
- * is the normal case when no side panel is open or the tab has no content script, so
- * only that error is ignored. Anything else is logged, never silently swallowed.
+ * is the normal case when no side panel is open or the tab has no content script, and
+ * "no reply" is what the offscreen document gives for messages that aren't its own, so
+ * only those are ignored. Anything else is logged, never silently swallowed.
  */
 export async function broadcast<Req>(
   m: MessageDef<Req, unknown>,
@@ -48,9 +49,14 @@ export async function broadcast<Req>(
   }
 }
 
-export function listen(role: Role, handlers: BoundHandler[]): void {
+/** Returns an unsubscribe function, so React effects can clean up. */
+export function listen(role: Role, handlers: BoundHandler[]): () => void {
   const map = handlerMap(handlers);
-  chrome.runtime.onMessage.addListener((msg: unknown, sender, sendResponse) => {
+  const listener = (
+    msg: unknown,
+    sender: chrome.runtime.MessageSender,
+    sendResponse: (r: unknown) => void,
+  ): boolean => {
     const info: SenderInfo = {
       fromExtensionPage: !sender.tab && sender.id === chrome.runtime.id,
     };
@@ -61,5 +67,9 @@ export function listen(role: Role, handlers: BoundHandler[]): void {
     if (!pending) return false;
     void pending.then(sendResponse);
     return true; // keep the channel open for the async reply
-  });
+  };
+  chrome.runtime.onMessage.addListener(listener);
+  return () => {
+    chrome.runtime.onMessage.removeListener(listener);
+  };
 }

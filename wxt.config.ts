@@ -37,5 +37,7 @@ export default defineConfig({
   vite: () => ({
     plugins: [tailwindcss()],
     define: { __FP_TEST__: JSON.stringify(isTestBuild) },
+    // FP_SOURCEMAP=1 is for scripts/size-report.ts (bundle attribution), never shipped.
+    build: { sourcemap: process.env.FP_SOURCEMAP === "1" },
   }),
 });

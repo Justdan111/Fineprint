@@ -7,6 +7,7 @@
 // Definitions are separate exports (not one big object) so a bundle that only
 // sends three messages, like the content script, tree-shakes the rest away.
 import * as z from "zod/mini";
+import { pure } from "./pure";
 import {
   AnalysisResultSchema,
   ChipStateSchema,
@@ -21,6 +22,9 @@ import {
 } from "./schemas";
 
 export type Role = "background" | "content" | "panel" | "offscreen";
+
+/** Port the side panel holds open (pinged every 20 s) to keep the service worker alive (spec §7.8). */
+export const KEEPALIVE_PORT = "fineprint-keepalive";
 
 export interface MessageDef<Req, Res> {
   readonly type: string;
@@ -66,7 +70,7 @@ export const ANALYZE_TAB = /* @__PURE__ */ def(
 export const ADD_URL = /* @__PURE__ */ def(
   "ADD_URL",
   "background",
-  z.object({ tabId: z.number(), url: z.string().check(z.regex(/^https?:\/\//i)) }),
+  pure(() => z.object({ tabId: z.number(), url: z.string().check(z.regex(/^https?:\/\//i)) })),
   Ok,
 );
 
@@ -315,7 +319,7 @@ export function dispatch(
   if (!parsed.success) {
     return Promise.resolve({
       ok: false,
-      error: `Invalid ${msg.type} message: ${z.prettifyError(parsed.error)}`,
+      error: `Invalid ${msg.type} message: ${formatIssues(parsed.error.issues)}`,
     });
   }
   try {
@@ -339,9 +343,22 @@ export function unwrapReply<Res>(m: MessageDef<unknown, Res>, raw: unknown): Res
   if (!reply.ok) throw new Error(reply.error);
   const parsed = m.res.safeParse(reply.data);
   if (!parsed.success) {
-    throw new Error(`Invalid ${m.type} reply: ${z.prettifyError(parsed.error)}`);
+    throw new Error(`Invalid ${m.type} reply: ${formatIssues(parsed.error.issues)}`);
   }
   return parsed.data;
+}
+
+/**
+ * "links.0.url: Invalid input". Hand-rolled rather than z.prettifyError, which
+ * costs about a kilobyte in the content-script bundle.
+ */
+export function formatIssues(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): string {
+  return issues
+    .slice(0, 3)
+    .map((i) => (i.path.length ? `${i.path.map(String).join(".")}: ${i.message}` : i.message))
+    .join("; ");
 }
 
 export function errorMessage(e: unknown): string {

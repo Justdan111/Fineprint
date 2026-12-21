@@ -10,21 +10,23 @@ import {
   CHIP_STATE,
   CLEAR_DATA,
   DELETE_HISTORY,
+  EXPORT_DATA,
+  IMPORT_DATA,
   GET_HISTORY,
   GET_STATE,
   handle,
+  KEEPALIVE_PORT,
   OPEN_PANEL,
   OPEN_SAVED,
   PAGE_SCAN,
   RECORD_ACCEPTANCE,
   type SenderInfo,
 } from "../../core/messages";
+import { buildExport, mergeImport, parseImport } from "../../core/exportData";
 import { hostOf } from "../../core/util/url";
 import { analyzeTab } from "./analysis";
 import { store } from "./services";
 import { forgetTab, getTab, publicState, publish, resetTab, saveTab } from "./state";
-
-export const KEEPALIVE_PORT = "fineprint-keepalive";
 
 function tabIdOf(payload: { tabId?: number | undefined }, sender: SenderInfo): number {
   const id = payload.tabId ?? sender.tabId;
@@ -50,7 +52,13 @@ export default defineBackground({
 
     chrome.tabs.onRemoved.addListener((tabId) => void forgetTab(tabId));
     chrome.tabs.onUpdated.addListener((tabId, info) => {
-      if (info.status === "loading" && info.url) void resetTab(tabId);
+      if (info.status !== "loading" || !info.url) return;
+      const url = info.url;
+      void getTab(tabId).then((t) => {
+        // On a cold start Chrome can deliver this event after the new page's PAGE_SCAN;
+        // resetting then would wipe the scan we just received. Same URL means same page.
+        if (t.scan?.pageUrl !== url.split("#")[0]) return resetTab(tabId);
+      });
     });
 
     // Long AI calls: an open port from the side panel, pinged every 20 s, keeps the worker alive (spec §7.8).
@@ -145,6 +153,32 @@ export default defineBackground({
         return { ok: true };
       }),
       handle(OPEN_SAVED, async ({ cacheKey }) => (await store.getCached(cacheKey)) ?? null),
+
+      handle(EXPORT_DATA, async () =>
+        buildExport(
+          {
+            settings: await store.getSettings(),
+            history: await store.getHistory(),
+            reminders: await store.getReminders(),
+            changes: await store.getChanges(),
+          },
+          Date.now(),
+        ),
+      ),
+      handle(IMPORT_DATA, async ({ bundle }) => {
+        const merged = mergeImport(
+          {
+            settings: await store.getSettings(),
+            history: await store.getHistory(),
+            reminders: await store.getReminders(),
+            changes: await store.getChanges(),
+          },
+          parseImport(bundle),
+        );
+        await store.saveSettings(merged.settings);
+        await store.replaceAll(merged);
+        return { ok: true };
+      }),
 
       handle(CLEAR_DATA, async ({ what }) => {
         await store.clearCache();

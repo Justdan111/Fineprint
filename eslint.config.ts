@@ -23,6 +23,8 @@ export default defineConfig(
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+      // `onClick={() => save()}` is idiomatic React; the rule still catches void in other positions.
+      "@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
       "@typescript-eslint/no-unused-vars": [
         "error",
@@ -51,5 +53,5 @@ export default defineConfig(
     files: ["tests/**/*.ts"],
     rules: { "no-restricted-syntax": "off" },
   },
-  { ...reactHooks.configs.flat.recommended, files: ["src/entrypoints/**/*.tsx"] },
+  { ...reactHooks.configs.flat.recommended, files: ["src/entrypoints/**/*.{ts,tsx}"] },
 );

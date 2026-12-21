@@ -11,20 +11,28 @@ import { updateBadge } from "./badge";
 export const VIRTUAL_TAB = -1;
 
 const tabs = new Map<number, TabState>();
+/** In-flight loads, so concurrent getTab() calls share one object instead of racing to create two. */
+const loading = new Map<number, Promise<TabState>>();
 const key = (tabId: number) => `tab:${tabId}`;
 
 function empty(): TabState {
   return { scan: null, result: null };
 }
 
-export async function getTab(tabId: number): Promise<TabState> {
-  let t = tabs.get(tabId);
-  if (!t) {
-    const saved = (await sessionKV.get(key(tabId))) as TabState | undefined;
-    t = saved ?? empty();
-    tabs.set(tabId, t);
+export function getTab(tabId: number): Promise<TabState> {
+  const t = tabs.get(tabId);
+  if (t) return Promise.resolve(t);
+  let pending = loading.get(tabId);
+  if (!pending) {
+    pending = sessionKV.get(key(tabId)).then((saved) => {
+      const state = tabs.get(tabId) ?? (saved as TabState | undefined) ?? empty();
+      tabs.set(tabId, state);
+      loading.delete(tabId);
+      return state;
+    });
+    loading.set(tabId, pending);
   }
-  return t;
+  return pending;
 }
 
 export async function saveTab(tabId: number): Promise<void> {
@@ -35,10 +43,13 @@ export async function saveTab(tabId: number): Promise<void> {
   });
 }
 
+/** Clears in place: handlers still holding this tab's object must see the reset. */
 export async function resetTab(tabId: number): Promise<void> {
-  tabs.set(tabId, empty());
+  const t = await getTab(tabId);
+  for (const k of Object.keys(t)) Reflect.deleteProperty(t, k);
+  Object.assign(t, empty());
   await saveTab(tabId);
-  await updateBadge(tabId, empty());
+  await updateBadge(tabId, t);
 }
 
 export async function forgetTab(tabId: number): Promise<void> {

@@ -1,20 +1,52 @@
 @import "tailwindcss";
 
+/* "Annotated contract": cool paper, ink text, highlighter marks by severity. */
 @theme {
-  --color-ink: #111418;
-  --color-ink-2: #1b2027;
-  --color-line: #2a313b;
-  --color-mute: #8a94a6;
-  --color-soft: #c7ccd6;
-  --color-paper: #f2f4f7;
-  --color-risk-high: #ff5a5f;
-  --color-risk-medium: #ffb020;
-  --color-risk-low: #2ecc71;
-  --color-work: #5b9cff;
+  --color-paper: #f6f7f9;
+  --color-sheet: #ffffff;
+  --color-ink: #1c2333;
+  --color-pencil: #5e6878;
+  --color-rule: #d8dde6;
+  --color-redline: #c8102e;
+  --color-amber-ink: #7a5600;
+  --color-highlight: #ffe58a;
+  --color-signoff: #1e7b4f;
+  --color-focus: #2f6fed;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", Charter, "Source Serif Pro", "Bitstream Charter", Georgia, serif;
 }
 
 html,
 body {
-  @apply bg-ink text-paper font-sans antialiased;
+  @apply bg-paper text-ink font-sans antialiased;
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The company's actual wording, marked up like someone went through it with highlighters. */
+.mark {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0.05em 0.15em;
+  border-radius: 2px;
+}
+.mark-high {
+  background: rgb(200 16 46 / 0.13);
+}
+.mark-medium {
+  background: #ffe58a;
+}
+.mark-low {
+  background: rgb(30 123 79 / 0.13);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -162,9 +162,9 @@ describe("getDocument", () => {
 
   it("never opens a helper tab for cross-site auto-discovered links", async () => {
     const deps = fetchDeps({ "https://other.example/js": html("js-terms.html") });
-    await expect(
-      getDocument(target("https://other.example/js"), deps),
-    ).rejects.toThrow(/built with JavaScript/);
+    await expect(getDocument(target("https://other.example/js"), deps)).rejects.toThrow(
+      /built with JavaScript/,
+    );
     expect(deps.renderInTab).not.toHaveBeenCalled();
   });
 
