@@ -29,20 +29,41 @@ function isPrivateV4(a: number, b: number): boolean {
   );
 }
 
-function isPrivateV6(h: string): boolean {
-  if (h === "::" || h === "::1") return true;
-  // IPv4-mapped: the URL parser writes ::ffff:127.0.0.1 as ::ffff:7f00:1.
-  const mapped = /^::ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
-  if (mapped) {
-    if (mapped[1]) return isPrivateHost(mapped[1]);
-    const hi = parseInt(mapped[2] ?? "0", 16);
-    return isPrivateV4(hi >> 8, hi & 0xff);
+/** Expands an IPv6 literal (no brackets) into 8 hextets; an embedded dotted IPv4 tail becomes 2. */
+function hextets(h: string): number[] | null {
+  let s = h;
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (v4) {
+    const [a, b, c, d] = v4.slice(1).map(Number) as [number, number, number, number];
+    s = s.slice(0, v4.index) + ((a << 8) | b).toString(16) + ":" + ((c << 8) | d).toString(16);
   }
-  const first = parseInt(h.split(":")[0] || "0", 16);
-  return (
-    (first & 0xffc0) === 0xfe80 || // link-local fe80::/10
-    (first & 0xfe00) === 0xfc00 // unique local fc00::/7
-  );
+  const [head = "", tail] = s.split("::");
+  const parse = (part: string) => (part ? part.split(":").map((x) => parseInt(x, 16)) : []);
+  const hi = parse(head);
+  const lo = tail === undefined ? [] : parse(tail);
+  const fill = tail === undefined ? 0 : 8 - hi.length - lo.length;
+  const out = [...hi, ...Array<number>(Math.max(0, fill)).fill(0), ...lo];
+  return out.length === 8 && out.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffff)
+    ? out
+    : null;
+}
+
+/**
+ * IPv6 is checked by allowlist: only global unicast (2000::/3) is public. That covers
+ * loopback, link-local, unique-local, multicast, IPv4-mapped/compatible and NAT64
+ * (64:ff9b::/96) in one rule. Inside 2000::/3, 6to4 (2002::/16) embeds an IPv4
+ * address that is checked; Teredo (2001::/32) and documentation (2001:db8::/32)
+ * count as private.
+ */
+function isPrivateV6(h: string): boolean {
+  const x = hextets(h);
+  if (!x) return true;
+  const [first = 0, second = 0] = x;
+  if ((first & 0xe000) !== 0x2000) return true;
+  if (first === 0x2001 && (second === 0 || second === 0x0db8)) return true;
+  // 2002:AABB:CCDD::/48 embeds AA.BB.CC.DD; the first two octets decide privacy here.
+  if (first === 0x2002) return isPrivateV4(second >> 8, second & 0xff);
+  return false;
 }
 
 /**
