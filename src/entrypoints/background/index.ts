@@ -59,7 +59,8 @@ import { store } from "./services";
 import { forgetTab, getTab, publicState, publish, resetTab, saveTab } from "./state";
 
 function tabIdOf(payload: { tabId?: number | undefined }, sender: SenderInfo): number {
-  const id = payload.tabId ?? sender.tabId;
+  // Content scripts may only act on their own tab; only Fineprint's pages may name another.
+  const id = sender.fromExtensionPage ? (payload.tabId ?? sender.tabId) : sender.tabId;
   if (id === undefined)
     throw new Error("No tab to work on. Open Fineprint from the page you want to check.");
   return id;
@@ -192,24 +193,27 @@ export default defineBackground({
         return { ok: true };
       }),
 
-      handle(ADD_URL, async ({ tabId, url }) => {
-        const t = await getTab(tabId);
-        t.scan ??= {
-          pageUrl: url,
-          pageTitle: hostOf(url),
-          links: [],
-          agreeCount: 0,
-          checkboxCount: 0,
-          clickwrapCount: 0,
-          currentPageDoc: null,
-          manualUrls: [],
-          at: Date.now(),
-        };
-        t.scan.manualUrls = [...new Set([...t.scan.manualUrls, url])];
-        await saveTab(tabId);
-        void analyzeTab(tabId, { force: true });
-        return { ok: true };
-      }),
+      handle(
+        ADD_URL,
+        pagesOnly(async ({ tabId, url }) => {
+          const t = await getTab(tabId);
+          t.scan ??= {
+            pageUrl: url,
+            pageTitle: hostOf(url),
+            links: [],
+            agreeCount: 0,
+            checkboxCount: 0,
+            clickwrapCount: 0,
+            currentPageDoc: null,
+            manualUrls: [],
+            at: Date.now(),
+          };
+          t.scan.manualUrls = [...new Set([...t.scan.manualUrls, url])];
+          await saveTab(tabId);
+          void analyzeTab(tabId, { force: true });
+          return { ok: true };
+        }),
+      ),
 
       handle(OPEN_PANEL, (_req, sender) => {
         // Synchronous first statement: sidePanel.open() only works inside the click's user gesture (spec §7.9).
@@ -220,7 +224,10 @@ export default defineBackground({
         );
       }),
 
-      handle(GET_STATE, async ({ tabId }) => publicState(await getTab(tabId))),
+      handle(
+        GET_STATE,
+        pagesOnly(async ({ tabId }) => publicState(await getTab(tabId))),
+      ),
 
       handle(RECORD_ACCEPTANCE, async (req, sender) => {
         const tabId = tabIdOf(req, sender);

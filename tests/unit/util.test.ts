@@ -158,3 +158,13 @@ describe("store", () => {
     expect((await s.getSettings()).profile).toBe("Student");
   });
 });
+
+describe("trailing-dot hostnames", () => {
+  it("are as private as their dotless forms", async () => {
+    const { isPrivateHost, sameSite } = await import("../../src/core/util/url");
+    for (const h of ["localhost.", "router.lan.", "x.internal.", "127.0.0.1.", "printer.local.."])
+      expect(isPrivateHost(h)).toBe(true);
+    expect(isPrivateHost("example.com.")).toBe(false);
+    expect(sameSite("https://shop.example./terms", "https://shop.example/signup")).toBe(true);
+  });
+});

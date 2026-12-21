@@ -72,7 +72,11 @@ function isPrivateV6(h: string): boolean {
  * already normalised decimal and octal IPv4 forms (http://2130706433/ → 127.0.0.1).
  */
 export function isPrivateHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  // "localhost." and "router.lan." are the same hosts as without the dot, so strip it first.
+  const h = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "");
   if (h.includes(":")) return isPrivateV6(h);
   if (h === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(h)) return true;
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
@@ -85,8 +89,8 @@ export function isPrivateHost(hostname: string): boolean {
  * a two-label guess would treat evil.co.uk and victim.co.uk as one site.
  */
 export function sameSite(a: string, b: string): boolean {
-  const ha = hostOf(a).toLowerCase();
-  const hb = hostOf(b).toLowerCase();
+  const ha = hostOf(a).toLowerCase().replace(/\.+$/, "");
+  const hb = hostOf(b).toLowerCase().replace(/\.+$/, "");
   if (ha === hb) return true;
   const [short, long] = ha.length < hb.length ? [ha, hb] : [hb, ha];
   return short.includes(".") && long.endsWith(`.${short}`);
