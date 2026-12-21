@@ -26,7 +26,8 @@ export function button(
   const b = h("button", { type: "button", class: cls, ...attrs }, label);
   b.addEventListener("click", (e) => {
     e.stopPropagation();
-    onClick();
+    // Only real clicks: a page script calling .click() must not be able to press Accept anyway.
+    if (e.isTrusted) onClick();
   });
   return b;
 }

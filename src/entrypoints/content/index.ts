@@ -57,7 +57,9 @@ export default defineContentScript({
       if (shadow) return shadow;
       const host = document.createElement("fineprint-root");
       host.style.cssText = "all:initial;position:fixed;z-index:2147483646;";
-      shadow = host.attachShadow({ mode: "open" });
+      // Closed, so page scripts can't reach in and read or press our buttons. Test builds keep it
+      // open because Playwright locators only pierce open shadow roots.
+      shadow = host.attachShadow({ mode: __FP_TEST__ ? "open" : "closed" });
       shadow.append(h("style", {}, CSS));
       document.documentElement.append(host);
       return shadow;

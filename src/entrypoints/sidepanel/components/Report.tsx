@@ -228,7 +228,7 @@ export function Report({
 
       {result.status !== "error" && !readOnly && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button disabled={working} onClick={() => analyse(false)}>
+          <Button disabled={working} onClick={() => analyse(result.mode === "ai")}>
             Check again
           </Button>
           {aiAvailable && result.mode !== "ai" && (

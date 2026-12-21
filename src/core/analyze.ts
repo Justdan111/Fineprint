@@ -210,7 +210,7 @@ export async function runAnalysis(
           status: "done",
           warnings: [
             ...warnings,
-            `AI review failed: ${errorMessage(e)}. Showing the quick offline check only.`,
+            `AI review failed: ${errorMessage(e).replace(/\.$/, "")}. Showing the quick offline check only.`,
           ],
         };
       }

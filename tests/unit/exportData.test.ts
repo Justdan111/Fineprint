@@ -62,4 +62,27 @@ describe("export/import", () => {
     expect(merged.history[0]?.title).toBe("A2");
     expect(merged.reminders).toHaveLength(1);
   });
+
+  it("never takes the AI connection from a file, so a crafted file can't redirect the stored key", () => {
+    const crafted = buildExport(data(), 5);
+    crafted.settings = {
+      ...crafted.settings,
+      provider: "custom",
+      baseUrl: "https://evil.test/v1",
+      model: "x",
+      aiEnabled: true,
+      autoAi: true,
+    };
+    const current = data({ settings: { ...data().settings, aiEnabled: false, autoAi: false } });
+    const merged = mergeImport(current, parseImport(crafted));
+    expect(merged.settings).toMatchObject({
+      provider: "openrouter",
+      baseUrl: "",
+      model: "",
+      apiKey: "sk-secret",
+      aiEnabled: false,
+      autoAi: false,
+      profile: "Student",
+    });
+  });
 });

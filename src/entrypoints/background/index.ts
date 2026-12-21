@@ -10,6 +10,7 @@ import {
   CHIP_STATE,
   CLEAR_DATA,
   DELETE_HISTORY,
+  TEST_AI,
   EXPORT_DATA,
   IMPORT_DATA,
   GET_HISTORY,
@@ -23,8 +24,11 @@ import {
   type SenderInfo,
 } from "../../core/messages";
 import { buildExport, mergeImport, parseImport } from "../../core/exportData";
+import { createReviewer, testConnection } from "../../core/llm/analyzeDocs";
+import { aiConfigProblem } from "../../core/llm/providerInfo";
+import { validateSettings } from "../../core/settings";
 import { hostOf } from "../../core/util/url";
-import { analyzeTab } from "./analysis";
+import { analyzeTab, setAiFactory } from "./analysis";
 import { store } from "./services";
 import { forgetTab, getTab, publicState, publish, resetTab, saveTab } from "./state";
 
@@ -33,6 +37,24 @@ function tabIdOf(payload: { tabId?: number | undefined }, sender: SenderInfo): n
   if (id === undefined)
     throw new Error("No tab to work on. Open Fineprint from the page you want to check.");
   return id;
+}
+
+// The provider URL is the user's own choice (Ollama is on localhost), so it isn't
+// SSRF-filtered like document links; cookies are still never sent (credentials: "omit").
+const aiFetch = (url: string, init: RequestInit) => fetch(url, init);
+setAiFactory((s) => (s.aiEnabled && !aiConfigProblem(s) ? createReviewer(s, aiFetch) : undefined));
+
+/**
+ * For messages only the side panel and settings page send. Content scripts share the
+ * extension's messaging, so a compromised page renderer could otherwise wipe, export or
+ * overwrite user data through them.
+ */
+function pagesOnly<Req, Res>(fn: (req: Req, sender: SenderInfo) => Res) {
+  return (req: Req, sender: SenderInfo): Res => {
+    if (!sender.fromExtensionPage)
+      throw new Error("This action is only available from Fineprint's own pages.");
+    return fn(req, sender);
+  };
 }
 
 export default defineBackground({
@@ -147,45 +169,75 @@ export default defineBackground({
         return { ok: true };
       }),
 
-      handle(GET_HISTORY, () => store.getHistory()),
-      handle(DELETE_HISTORY, async ({ host }) => {
-        await store.deleteHistory(host);
-        return { ok: true };
-      }),
-      handle(OPEN_SAVED, async ({ cacheKey }) => (await store.getCached(cacheKey)) ?? null),
+      handle(
+        GET_HISTORY,
+        pagesOnly(() => store.getHistory()),
+      ),
+      handle(
+        DELETE_HISTORY,
+        pagesOnly(async ({ host }) => {
+          await store.deleteHistory(host);
+          return { ok: true };
+        }),
+      ),
+      handle(
+        OPEN_SAVED,
+        pagesOnly(async ({ cacheKey }) => (await store.getCached(cacheKey)) ?? null),
+      ),
 
-      handle(EXPORT_DATA, async () =>
-        buildExport(
-          {
-            settings: await store.getSettings(),
-            history: await store.getHistory(),
-            reminders: await store.getReminders(),
-            changes: await store.getChanges(),
-          },
-          Date.now(),
+      handle(
+        TEST_AI,
+
+        pagesOnly(async ({ settings }) => {
+          const v = validateSettings(settings);
+
+          if (!v.ok) return { ok: false, error: v.error };
+
+          return testConnection(v.settings, aiFetch);
+        }),
+      ),
+
+      handle(
+        EXPORT_DATA,
+        pagesOnly(async () =>
+          buildExport(
+            {
+              settings: await store.getSettings(),
+              history: await store.getHistory(),
+              reminders: await store.getReminders(),
+              changes: await store.getChanges(),
+            },
+            Date.now(),
+          ),
         ),
       ),
-      handle(IMPORT_DATA, async ({ bundle }) => {
-        const merged = mergeImport(
-          {
-            settings: await store.getSettings(),
-            history: await store.getHistory(),
-            reminders: await store.getReminders(),
-            changes: await store.getChanges(),
-          },
-          parseImport(bundle),
-        );
-        await store.saveSettings(merged.settings);
-        await store.replaceAll(merged);
-        return { ok: true };
-      }),
+      handle(
+        IMPORT_DATA,
+        pagesOnly(async ({ bundle }) => {
+          const merged = mergeImport(
+            {
+              settings: await store.getSettings(),
+              history: await store.getHistory(),
+              reminders: await store.getReminders(),
+              changes: await store.getChanges(),
+            },
+            parseImport(bundle),
+          );
+          await store.saveSettings(merged.settings);
+          await store.replaceAll(merged);
+          return { ok: true };
+        }),
+      ),
 
-      handle(CLEAR_DATA, async ({ what }) => {
-        await store.clearCache();
-        await clearDocCache();
-        if (what === "all") await store.deleteHistory();
-        return { ok: true };
-      }),
+      handle(
+        CLEAR_DATA,
+        pagesOnly(async ({ what }) => {
+          await store.clearCache();
+          await clearDocCache();
+          if (what === "all") await store.deleteHistory();
+          return { ok: true };
+        }),
+      ),
     ]);
   },
 });

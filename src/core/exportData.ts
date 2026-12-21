@@ -29,14 +29,26 @@ export function parseImport(raw: unknown): ExportBundle {
   return r.data;
 }
 
-/** Imported items win on conflict; the current API key is kept when the file has none. */
+/**
+ * Imported items win on conflict, except the AI connection (provider, key, model, base URL,
+ * AI switches), which always stays as it is on this device. Otherwise a crafted file could
+ * point the stored key at its own server and collect it with the next review.
+ */
 export function mergeImport(current: UserData, b: ExportBundle): UserData {
   // Later entries win in a Map, so imported items go last.
   const byKey = <T>(items: T[], key: (t: T) => string) => [
     ...new Map(items.map((i) => [key(i), i])).values(),
   ];
   return {
-    settings: { ...b.settings, apiKey: b.settings.apiKey || current.settings.apiKey },
+    settings: {
+      ...b.settings,
+      provider: current.settings.provider,
+      apiKey: current.settings.apiKey,
+      model: current.settings.model,
+      baseUrl: current.settings.baseUrl,
+      aiEnabled: current.settings.aiEnabled,
+      autoAi: current.settings.autoAi,
+    },
     history: byKey([...current.history, ...b.history], (h) => h.host)
       .sort((a, c) => c.at - a.at)
       .slice(0, MAX_HISTORY),

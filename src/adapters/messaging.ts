@@ -57,8 +57,11 @@ export function listen(role: Role, handlers: BoundHandler[]): () => void {
     sender: chrome.runtime.MessageSender,
     sendResponse: (r: unknown) => void,
   ): boolean => {
+    // By URL, not by "has no tab": the settings page runs in a normal tab. Content
+    // scripts report the web page's URL, so they never pass this.
     const info: SenderInfo = {
-      fromExtensionPage: !sender.tab && sender.id === chrome.runtime.id,
+      fromExtensionPage:
+        sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL("")),
     };
     if (sender.tab?.id !== undefined) info.tabId = sender.tab.id;
     const url = sender.url ?? sender.tab?.url;

@@ -2,7 +2,7 @@ import { chromium, test as base, type BrowserContext, type Worker } from "@playw
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { FIXTURE_PORT } from "../../playwright.config";
+import { FIXTURE_PORT, MOCK_LLM_PORT } from "../../playwright.config";
 
 // The test build exposes TEST_HOOK and minute-level alarms (see wxt.config.ts).
 const EXTENSION_PATH = path.resolve(import.meta.dirname, "../../.output/chrome-mv3-test");
@@ -115,3 +115,44 @@ export async function tabIdOf(sw: Worker, urlPart: string): Promise<number> {
 }
 
 export const SHOTS = path.resolve(import.meta.dirname, "../../docs/screenshots");
+
+export const MOCK_LLM = `http://localhost:${MOCK_LLM_PORT}`;
+
+/** Points the extension's AI at the mock LLM (custom OpenAI-compatible provider, no key). */
+export async function useMockAi(sw: Worker, extra: Record<string, unknown> = {}): Promise<void> {
+  await fetch(`${MOCK_LLM}/__reset`);
+  // onInstalled writes the defaults; writing before it lands would get clobbered.
+  await expect
+    .poll(() => sw.evaluate(async () => !!(await chrome.storage.local.get("settings")).settings))
+    .toBe(true);
+  await sw.evaluate(
+    async ({ base, extra }) => {
+      const cur = ((await chrome.storage.local.get("settings")).settings ?? {}) as Record<
+        string,
+        unknown
+      >;
+      await chrome.storage.local.set({
+        settings: {
+          ...cur,
+          version: 1,
+          aiEnabled: true,
+          autoAi: true,
+          provider: "custom",
+          baseUrl: `${base}/v1`,
+          model: "mock",
+          apiKey: "",
+          ...extra,
+        },
+      });
+    },
+    { base: MOCK_LLM, extra },
+  );
+}
+
+export async function mockRequests(): Promise<
+  { kind: string; auth: string | null; cookie: string | null }[]
+> {
+  return (await fetch(`${MOCK_LLM}/__requests`)).json() as Promise<
+    { kind: string; auth: string | null; cookie: string | null }[]
+  >;
+}

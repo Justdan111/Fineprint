@@ -285,10 +285,10 @@ export const ExportBundleSchema = z.object({
 // lines stops compiling.
 // The generic-function trick is the standard exact type-equality check; T is meant to appear once.
 /* eslint-disable @typescript-eslint/no-unnecessary-type-parameters */
-type Equals<A, B> =
+export type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /* eslint-enable @typescript-eslint/no-unnecessary-type-parameters */
-type Assert<T extends true> = T;
+export type Assert<T extends true> = T;
 
 export type _DriftGuards = [
   Assert<Equals<z.infer<typeof SeveritySchema>, Severity>>,

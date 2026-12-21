@@ -79,10 +79,10 @@ export function renderGate(chip: ChipState | null, a: GateActions): HTMLElement 
   );
   const overlay = h("div", { class: "gate" }, card);
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) a.cancel();
+    if (e.isTrusted && e.target === overlay) a.cancel();
   });
   overlay.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") a.cancel();
+    if (e.isTrusted && e.key === "Escape") a.cancel();
   });
   return overlay;
 }

@@ -87,7 +87,7 @@ export function FlagCard({
                   paraphrased it.
                 </p>
               )}
-              {flag.docUrl && (
+              {flag.docUrl && !unverified && (
                 <a
                   className="inline-block mt-2 text-[13px] underline decoration-rule underline-offset-4 hover:decoration-ink"
                   href={textFragmentUrl(flag.docUrl, flag.quote)}
