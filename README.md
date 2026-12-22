@@ -159,4 +159,4 @@ See [PRIVACY.md](PRIVACY.md). In short: no account, no telemetry, no servers of 
 
 ## Licence
 
-MIT.
+MIT. See [LICENSE](LICENSE).

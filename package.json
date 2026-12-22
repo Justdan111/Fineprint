@@ -52,5 +52,6 @@
     "vitest": "^5.1.2",
     "wxt": "^0.21.5"
   },
-  "packageManager": "pnpm@10.17.0"
+  "packageManager": "pnpm@10.17.0",
+  "license": "MIT"
 }
