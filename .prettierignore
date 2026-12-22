@@ -9,3 +9,4 @@ docs/screenshots
 tests/fixtures/*.pdf
 spec.md
 tests/fixtures/*.html
+docs/store

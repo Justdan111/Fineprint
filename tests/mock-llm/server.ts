@@ -15,6 +15,10 @@ interface Msg {
 }
 const log: { kind: string; auth: string | null; cookie: string | null; chars: number }[] = [];
 let badJsonOnce = false;
+/** Store screenshots: realistic wording instead of "Mock …" (GET /__mode?style=store). */
+let storeStyle = false;
+const STORE_SUMMARY =
+  "Signing up means disputes go to a private arbitrator instead of a court, you give up joining class actions, and your personal data can be sold to partners. The free trial becomes a paid plan unless you cancel.";
 
 function body(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
@@ -36,7 +40,8 @@ function kindOf(system: string): "map" | "reduce" | "diff" | "test" {
 /** First sentence of the excerpt mentioning arbitration, copied exactly: a verified quote. */
 function verbatimQuote(user: string): string {
   const excerpt = /<excerpt>\n([\s\S]*?)\n<\/excerpt>/.exec(user)?.[1] ?? user;
-  const sentences = excerpt.split(/(?<=[.!?])\s+/);
+  // Split on line breaks too, so a heading ("Disputes") never joins the next sentence.
+  const sentences = excerpt.split(/(?<=[.!?])\s+|\n+/);
   const hit =
     sentences.find((s) => /arbitration/i.test(s)) ?? sentences.find((s) => s.length > 40) ?? "";
   return hit.trim().slice(0, 300);
@@ -75,12 +80,14 @@ function reply(kind: string, messages: Msg[]): string {
   }
   if (kind === "reduce") {
     // Wrapped in a code fence with prose, as real models do: the parser must cope.
-    return `Here you go:\n\`\`\`json\n${JSON.stringify({ score: 72, verdict: "high", summary: MOCK_SUMMARY, optOuts: ["Opt out of arbitration by email within 30 days"] })}\n\`\`\``;
+    return `Here you go:\n\`\`\`json\n${JSON.stringify({ score: 72, verdict: "high", summary: storeStyle ? STORE_SUMMARY : MOCK_SUMMARY, optOuts: ["Opt out of arbitration by email within 30 days"] })}\n\`\`\``;
   }
   if (kind === "diff") {
     return JSON.stringify({
       direction: "worse",
-      summary: "Mock diff: the new version adds binding arbitration and a class-action waiver.",
+      summary: storeStyle
+        ? "Disputes now go to private arbitration instead of court, and you can no longer join a class action."
+        : "Mock diff: the new version adds binding arbitration and a class-action waiver.",
       notableChanges: ["Disputes now go to arbitration", "You can no longer join a class action"],
     });
   }
@@ -99,10 +106,12 @@ export function startMockLlm(port: number) {
     if (url.pathname === "/__reset") {
       log.length = 0;
       badJsonOnce = false;
+      storeStyle = false;
       return res.writeHead(200).end("ok");
     }
     if (url.pathname === "/__mode") {
       badJsonOnce = url.searchParams.get("map") === "badjson";
+      storeStyle = url.searchParams.get("style") === "store";
       return res.writeHead(200).end("ok");
     }
     if (req.method === "POST" && url.pathname.endsWith("/chat/completions")) {

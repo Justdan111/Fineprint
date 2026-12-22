@@ -18,7 +18,8 @@
     "e2e": "pnpm build:test && playwright test",
     "size": "tsx scripts/size-check.ts",
     "fixtures": "tsx tests/fixtures/server.ts",
-    "mock-llm": "tsx tests/mock-llm/server.ts"
+    "mock-llm": "tsx tests/mock-llm/server.ts",
+    "store-assets": "pnpm build:test && STORE=1 playwright test store"
   },
   "dependencies": {
     "diff": "^9.0.0",

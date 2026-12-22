@@ -37,6 +37,11 @@ Fineprint is a reading aid, not legal advice.
 
 **Data use disclosure:** collects no user data. The optional AI review sends legal document text to the provider the user configures.
 
-**Screenshots (1280×800, from `docs/screenshots/`):** chip.png, gate.png, sidepanel-rules-filtered.png, sidepanel-ai.png, changes.png, settings.png.
+**Screenshots (1280×800, in `docs/store/`, regenerate with `pnpm store-assets`):** upload in this order:
+1-chip.png, 2-before-you-agree.png, 3-report.png, 4-clause-detail.png, 5-changes.png, 6-settings.png.
+
+**Small promo tile (440×280):** `docs/store/promo-tile-440x280.png`.
+
+The screenshots come from the real extension on a fictional sign-up page (`tests/fixtures/store-signup.html`). The AI text in them is canned by the mock LLM's store mode, written to match what those fixture terms say.
 
 **Privacy policy:** PRIVACY.md (host it at a public URL before submitting).
